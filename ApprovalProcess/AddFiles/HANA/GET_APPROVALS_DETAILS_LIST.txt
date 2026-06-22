@@ -1,0 +1,52 @@
+CREATE PROCEDURE GET_APPROVALS_DETAILS_LIST
+(
+    IN DocKey NVARCHAR(11),
+    IN Object NVARCHAR(50),
+    IN UserCode NVARCHAR(50)
+)
+LANGUAGE SQLSCRIPT
+AS
+BEGIN
+   SELECT * FROM(
+     SELECT DISTINCT 
+         T1."VisOrder",
+         T3."UsedInObj" AS "Menu",
+         T0."DocEntry" AS "AprvlDocKey",
+         T6."WstCode",
+         T3."Descr" AS "DocumentType",
+        case when T0."U_OBJTYPE" = 'FIL_D_OLCM' then LC."DocEntry"
+		     when T0."U_OBJTYPE" = 'FIL_D_OLCB' then BL."DocEntry" ELSE NULL END  AS "DocEntry",
+		     
+		case when T0."U_OBJTYPE" = 'FIL_D_OLCM' then LC."DocNum"
+		     when T0."U_OBJTYPE" = 'FIL_D_OLCB' then BL."DocNum" ELSE NULL END AS "DocumentNo",
+		          
+		case when T0."U_OBJTYPE" = 'FIL_D_OLCM' then TO_VARCHAR(LC."U_DocDate", 'DD/MM/YYYY')
+		     when T0."U_OBJTYPE" = 'FIL_D_OLCB' then TO_VARCHAR(BL."U_DocDate", 'DD/MM/YYYY') ELSE NULL END AS "DocumentDate",
+		     
+		case when T0."U_OBJTYPE" = 'FIL_D_OLCM' then LC."U_Amt"
+		     when T0."U_OBJTYPE" = 'FIL_D_OLCB' then BL."U_Amt" ELSE NULL END AS  "Amount",
+		
+		case when T0."U_OBJTYPE" = 'FIL_D_OLCM' then LC."U_CardName"
+		     when T0."U_OBJTYPE" = 'FIL_D_OLCB' then BL."U_CardName" ELSE NULL END AS  "Customers",
+		     
+         T5."USER_CODE" AS "Orginator",
+         T8."USER_CODE" AS "Authorizer",
+         T9."Name" AS "Templete",
+         T6."Name" AS "Stage",
+         T1."U_STATUS" AS "Status",
+         T1."U_REMARKS" AS "Remarks"
+     FROM "@FIL_DH_APPDECSN" T0
+     INNER JOIN "@FIL_DR_APPDECSN" T1 ON T1."DocEntry" = T0."DocEntry"
+     INNER JOIN "@FIL_DR_APPDECSS" T2 ON T2."DocEntry" = T0."DocEntry"
+     LEFT OUTER JOIN "OUTB" T3 ON T3."UsedInObj" = T0."U_OBJTYPE" AND T3."TblNum" IN (25,28)
+     LEFT OUTER JOIN "OUSR" T5 ON T5."USERID" = T0."U_OWNERID"
+     LEFT OUTER JOIN "OWST" T6 ON T6."WstCode" = T1."U_STAGEID"
+     LEFT OUTER JOIN "WST1" T7 ON T7."WstCode" = T6."WstCode"
+     LEFT OUTER JOIN "OUSR" T8 ON T8."USERID" = T7."UserID"
+     LEFT OUTER JOIN "@FIL_MH_APPTMPLT" T9 ON T9."Code" = T0."U_APPTCODE"
+     LEFT OUTER JOIN "@FIL_DH_OLCM" LC ON LC."DocEntry" = T0."U_DOCENTRY"
+	 LEFT OUTER JOIN "@FIL_DH_OLCB" BL ON BL."DocEntry" = T0."U_DOCENTRY"
+	 )
+     WHERE "AprvlDocKey" = :DocKey AND "Menu" = :Object AND "Authorizer" = :UserCode
+     ORDER BY "AprvlDocKey","VisOrder";
+END;

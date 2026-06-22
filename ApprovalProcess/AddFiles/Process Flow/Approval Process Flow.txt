@@ -1,0 +1,24 @@
+1st Step 
+-> First, set the query in the Query Manager. Use this format: (SELECT DISTINCT 'True' FROM "@FIL_DH_OLCM" WHERE $[@FIL_DH_OLCM.U_Amt] > 10000)
+
+2nd Step
+-> Configure Approval Template
+
+3rd Step
+-> On the form where I will work with approvals, I need to add a button named "Send to Approval"
+
+4th Step
+
+->Go to the Button BeforeEvent handler.
+
+->Insert the code logic that was previously developed for the LC Master.
+
+-> Identify the table linked with the form where the ‘Send to Approval’ button is added.
+
+5th Step
+
+->For my approval process, I have three store procedures. These procedures need to be created in the database.
+
+6th Step
+
+->For the form where I will add the approval, the form’s table needs to be left outer joined with my three stored procedures.

@@ -1,0 +1,73 @@
+ALTER PROCEDURE GET_APPROVALS_MASTER_LIST
+(
+    IN NotToDctn NVARCHAR(1),
+    IN DocAprv NVARCHAR(1),
+    IN DocNotAprv NVARCHAR(1),
+    IN AuthorizerFrom NVARCHAR(50),
+    IN AuthorizerTo NVARCHAR(50),
+    IN OrginatorFrom NVARCHAR(50),
+    IN OrginatorTo NVARCHAR(50),
+    IN TempleteFrom NVARCHAR(50),
+    IN TempleteTo NVARCHAR(50),
+    IN FromDate NVARCHAR(50),
+    IN ToDate NVARCHAR(50),
+    IN tableFilter NVARCHAR(5000)
+)
+LANGUAGE SQLSCRIPT
+AS
+BEGIN
+    DECLARE v_sql NVARCHAR(5000);
+    DECLARE Status NVARCHAR(50);
+
+    -- Build Status filter
+    Status := '';
+    Status := Status || CASE WHEN :NotToDctn = 'Y' THEN '''P'',' ELSE '' END;
+    Status := Status || CASE WHEN :DocAprv   = 'Y' THEN '''A'',' ELSE '' END;
+    Status := Status || CASE WHEN :DocNotAprv= 'Y' THEN '''P'',' ELSE '' END;
+
+    IF RIGHT(Status,1) = ',' THEN
+        Status := LEFT(Status,LENGTH(Status)-1);
+    END IF;
+
+    -- Build dynamic SQL
+    v_sql := 
+    'SELECT T0."DocEntry",
+            T6."WstCode",
+            T0."U_OBJTYPE" AS "DocumentType",
+            CASE T0."U_OBJTYPE"
+                WHEN ''FIL_D_OLCM'' THEN LC."DocEntry"
+                WHEN ''FIL_D_OLCB'' THEN BL."DocEntry"
+            END AS "DocEntrys",
+            CASE T0."U_OBJTYPE"
+                WHEN ''FIL_D_OLCM'' THEN LC."DocNum"
+                WHEN ''FIL_D_OLCB'' THEN BL."DocNum"
+            END AS "DocumentNo",
+            CASE T0."U_OBJTYPE"
+                WHEN ''FIL_D_OLCM'' THEN TO_VARCHAR(LC."U_DocDate", ''DD/MM/YYYY'')
+                WHEN ''FIL_D_OLCB'' THEN TO_VARCHAR(BL."U_DocDate", ''DD/MM/YYYY'')
+            END AS "DocumentDate",
+            T5."USER_CODE" AS "Orginator",
+            T8."USER_CODE" AS "Authorizer",
+            T9."Name" AS "Templete",
+            T0."U_STATUS" AS "Status"
+     FROM "@FIL_DH_APPDECSN" T0
+     LEFT JOIN "@FIL_DR_APPDECSN" T1 ON T1."DocEntry" = T0."DocEntry"
+     LEFT JOIN "OUSR" T5 ON T5."USERID" = T1."U_USERID"
+     LEFT JOIN "OWST" T6 ON T6."WstCode" = T1."U_STAGEID"
+     LEFT JOIN "WST1" T7 ON T7."WstCode" = T6."WstCode"
+     LEFT JOIN "OUSR" T8 ON T8."USERID" = T7."UserID"
+     LEFT JOIN "@FIL_MH_APPTMPLT" T9 ON T9."Code" = T0."U_APPTCODE"
+     LEFT JOIN "@FIL_DH_OLCM" LC ON LC."DocEntry" = T0."U_DOCENTRY"
+     LEFT JOIN "@FIL_DH_OLCB" BL ON BL."DocEntry" = T0."U_DOCENTRY"
+     LEFT JOIN "OUTB" T3 ON T3."UsedInObj" = T0."U_OBJTYPE" AND T3."TblNum" IN (25,28)
+     WHERE 1=1'
+     || CASE WHEN Status <> '' THEN ' AND T0."U_STATUS" IN (' || Status || ')' ELSE '' END
+     || CASE WHEN AuthorizerFrom <> '' AND AuthorizerTo <> '' THEN ' AND T8."USER_CODE" BETWEEN ''' || AuthorizerFrom || ''' AND ''' || AuthorizerTo || '''' ELSE '' END
+     || CASE WHEN OrginatorFrom <> '' AND OrginatorTo <> '' THEN ' AND T5."USER_CODE" BETWEEN ''' || OrginatorFrom || ''' AND ''' || OrginatorTo || '''' ELSE '' END
+     || CASE WHEN TempleteFrom <> '' AND TempleteTo <> '' THEN ' AND T9."Name" BETWEEN ''' || TempleteFrom || ''' AND ''' || TempleteTo || '''' ELSE '' END
+     || CASE WHEN FromDate <> '' AND ToDate <> '' THEN ' AND (LC."U_DocDate" BETWEEN ''' || FromDate || ''' AND ''' || ToDate || ''' OR BL."U_DocDate" BETWEEN ''' || FromDate || ''' AND ''' || ToDate || ''')' ELSE '' END
+     || CASE WHEN tableFilter <> '' THEN ' AND T3."Descr" IN (' || tableFilter || ')' ELSE '' END;
+
+    -- Execute dynamic SQL
+    EXECUTE IMMEDIATE :v_sql;
+END;
